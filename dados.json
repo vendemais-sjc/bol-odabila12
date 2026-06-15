@@ -1,0 +1,8 @@
+{
+  "apostas": [
+    { "nome": "Carlão do PIX", "home": 2, "away": 0, "confirmed": true },
+    { "nome": "Marta Boleira", "home": 1, "away": 0, "confirmed": true },
+    { "nome": "João Apostador", "home": 3, "away": 1, "confirmed": false }
+  ],
+  "resultado": { "home": null, "away": null }
+}

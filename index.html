@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>Bolão da Bila - Brasil x Haiti</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0a2f2a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Bolão da Bila">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: linear-gradient(145deg, #0a2f2a, #031010); min-height: 100vh; font-family: 'Segoe UI', system-ui; }
+        .card { background: rgba(0,0,0,0.6); backdrop-filter: blur(12px); border-radius: 2rem; border: 1px solid rgba(255,215,0,0.3); }
+        .btn-wa { background: #25D366; transition: 0.2s; }
+        .btn-wa:hover { filter: brightness(1.05); transform: scale(1.02); }
+    </style>
+</head>
+<body class="text-white p-4 md:p-6">
+
+<div class="max-w-5xl mx-auto">
+    <div class="text-center mb-8">
+        <div class="inline-flex items-center gap-2 bg-black/40 rounded-full px-5 py-1 mb-3">
+            <i class="fas fa-futbol text-yellow-400"></i>
+            <span class="text-yellow-300 font-bold">BOLÃO DA BILA</span>
+        </div>
+        <h1 class="text-5xl md:text-6xl font-black bg-gradient-to-r from-yellow-400 to-orange-500 bg-clip-text text-transparent">BRASIL x HAITI</h1>
+        <p class="text-gray-300 mt-2">Faça sua aposta pelo WhatsApp. O administrador confirma manualmente.</p>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+        <div class="card p-6">
+            <h2 class="text-2xl font-bold flex items-center gap-2"><i class="fas fa-pen-alt text-yellow-400"></i> Fazer aposta</h2>
+            <div class="mt-4 space-y-4">
+                <input type="text" id="jogadorNome" placeholder="Seu nome completo" class="w-full bg-gray-800/80 border border-gray-600 rounded-xl px-4 py-3 text-white">
+                <div class="flex gap-3 items-center justify-center">
+                    <div class="text-center">
+                        <span class="block text-sm">🇧🇷 BRASIL</span>
+                        <input type="number" id="golsBrasil" value="2" class="w-24 text-center bg-gray-800 border border-gray-600 rounded-xl py-2 text-2xl font-bold">
+                    </div>
+                    <span class="text-3xl font-black text-yellow-500">x</span>
+                    <div class="text-center">
+                        <span class="block text-sm">🇭🇹 HAITI</span>
+                        <input type="number" id="golsHaiti" value="0" class="w-24 text-center bg-gray-800 border border-gray-600 rounded-xl py-2 text-2xl font-bold">
+                    </div>
+                </div>
+                <button id="btnWhatsApp" class="btn-wa w-full py-4 rounded-xl text-black font-bold text-lg flex items-center justify-center gap-3"><i class="fab fa-whatsapp text-2xl"></i> Enviar aposta via WhatsApp</button>
+                <p class="text-xs text-center text-gray-400">📲 O administrador receberá sua aposta. Após pagamento do PIX (R$25,00) para <strong class="text-yellow-300">12988461978</strong>, sua aposta será confirmada.</p>
+            </div>
+        </div>
+
+        <div class="card p-6">
+            <h2 class="text-2xl font-bold flex items-center gap-2"><i class="fas fa-trophy text-yellow-400"></i> Classificação</h2>
+            <div id="rankingPublico" class="mt-4 space-y-2 max-h-96 overflow-y-auto">
+                <div class="text-gray-400 text-center">Carregando...</div>
+            </div>
+            <div class="text-xs text-gray-400 mt-3 text-center">✅ Apostas confirmadas valem 5 pontos (placar exato).</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function carregarRanking() {
+        try {
+            const resposta = await fetch('dados.json?' + Date.now());
+            const dados = await resposta.json();
+            const apostas = dados.apostas || [];
+            const oficial = dados.resultado || { home: null, away: null };
+            const ranking = apostas.map(a => {
+                let pts = 0;
+                if (oficial.home !== null && a.confirmed && a.home === oficial.home && a.away === oficial.away) pts = 5;
+                return { ...a, pontos: pts };
+            }).sort((a,b) => b.pontos - a.pontos);
+            let html = `<table class="w-full text-sm"><thead><tr class="border-b border-gray-600"><th>#</th><th>Nome</th><th>Placar</th><th>Pontos</th></tr></thead><tbody>`;
+            ranking.forEach((r, idx) => {
+                html += `<tr class="border-b border-gray-700/50">
+                            <td class="py-1">${idx+1}${idx===0?'🏆':''}</td>
+                            <td>${r.nome} ${r.confirmed ? '✅' : '⏳'}</td>
+                            <td>${r.home} x ${r.away}</td>
+                            <td class="font-bold text-yellow-300">${r.pontos}</td>
+                         </tr>`;
+            });
+            html += `</tbody></table>`;
+            if (oficial.home !== null) html += `<div class="mt-2 text-center text-green-400 text-sm">Resultado oficial: ${oficial.home} x ${oficial.away}</div>`;
+            document.getElementById('rankingPublico').innerHTML = html;
+        } catch(e) {
+            document.getElementById('rankingPublico').innerHTML = "<div class='text-red-400'>Erro ao carregar. Verifique se o arquivo dados.json existe.</div>";
+        }
+    }
+
+    document.getElementById('btnWhatsApp')?.addEventListener('click', () => {
+        const nome = document.getElementById('jogadorNome').value.trim();
+        const golsBrasil = parseInt(document.getElementById('golsBrasil').value);
+        const golsHaiti = parseInt(document.getElementById('golsHaiti').value);
+        if (!nome) { alert("Digite seu nome"); return; }
+        if (isNaN(golsBrasil) || isNaN(golsHaiti)) { alert("Placar inválido"); return; }
+        const msg = `[BOLÃO DA BILA]%0A📌 Nome: ${nome}%0A⚽ Aposta: Brasil ${golsBrasil} x ${golsHaiti} Haiti%0A💰 Valor: R$25,00 (PIX 12988461978)`;
+        window.open(`https://wa.me/5512988461978?text=${msg}`, "_blank");
+    });
+
+    carregarRanking();
+    setInterval(carregarRanking, 15000);
+</script>
+</body>
+</html>
