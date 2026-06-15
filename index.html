@@ -2,415 +2,624 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bolão da Bila - Sincronizado</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Bolão da Bila | Brasil x Haiti - Com Autenticação</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <!-- Firebase SDKs -->
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <style>
+        body { background: linear-gradient(145deg, #0a2f2a, #031010); min-height: 100vh; font-family: 'Segoe UI', system-ui; }
+        .card { background: rgba(0,0,0,0.6); backdrop-filter: blur(12px); border-radius: 2rem; border: 1px solid rgba(255,215,0,0.3); }
+        .btn-wa { background: #25D366; transition: 0.2s; }
+        .btn-wa:hover { filter: brightness(1.05); transform: scale(1.02); }
+        .admin-area { border-left: 4px solid #f5b042; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #25D366; color: black; padding: 12px 20px; border-radius: 50px; z-index: 1000; animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .loading { display: inline-block; width: 20px; height: 20px; border: 2px solid #f3f3f3; border-top: 2px solid #f5b042; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .code-badge { font-family: monospace; font-size: 24px; letter-spacing: 4px; background: #1a1a1a; padding: 8px 16px; border-radius: 12px; display: inline-block; }
+    </style>
 </head>
-<body class="bg-gradient-to-br from-green-900 to-black text-white p-4">
-<div class="max-w-4xl mx-auto">
-    <h1 class="text-5xl font-bold text-yellow-400 text-center">BOLÃO DA BILA</h1>
-    <p class="text-2xl text-center">🇧🇷 BRASIL x HAITI 🇭🇹</p>
-    <p class="text-center mt-2">💰 R$25,00 por aposta | 🎯 Placar exato = 5 pontos</p>
+<body class="text-white p-4 md:p-6">
 
-    <!-- Status de conexão -->
-    <div id="status" class="text-center text-sm mt-2">
-        <span id="syncStatus" class="bg-yellow-600 px-2 py-1 rounded">🔄 Conectando...</span>
-    </div>
-
-    <div class="bg-black/40 p-4 rounded-2xl mt-4 text-center">
-        <p><i class="fab fa-whatsapp"></i> Envie seu nome + placar para <strong>(12) 98846-1978</strong> e pague via PIX <strong>12988461978</strong></p>
-        <button id="whatsBtn" class="mt-2 bg-green-600 px-4 py-2 rounded">Enviar WhatsApp</button>
-        <button id="pixBtn" class="mt-2 bg-gray-600 px-4 py-2 rounded">Copiar PIX</button>
-    </div>
-
-    <!-- Botão para usuário comum apostar -->
-    <div class="bg-black/40 p-4 rounded-2xl mt-4">
-        <h2 class="text-xl font-bold mb-2">📝 Fazer Aposta</h2>
-        <div class="flex gap-2 flex-wrap">
-            <input type="text" id="userNome" placeholder="Seu nome" class="flex-1 p-2 rounded text-black">
-            <input type="text" id="userPlacar" placeholder="Placar ex: 2x0" class="w-28 p-2 rounded text-black">
-            <button id="fazerApostaBtn" class="bg-yellow-600 px-4 py-2 rounded">Apostar</button>
+<div class="max-w-6xl mx-auto">
+    <!-- TÍTULO -->
+    <div class="text-center mb-8">
+        <div class="inline-flex items-center gap-2 bg-black/40 rounded-full px-5 py-1 mb-3">
+            <i class="fas fa-futbol text-yellow-400"></i>
+            <span class="text-yellow-300 font-bold">BOLÃO DA BILA 2.0</span>
         </div>
-        <p class="text-xs mt-2 text-gray-300">Sua aposta ficará pendente até o admin confirmar o pagamento</p>
+        <h1 class="text-5xl md:text-6xl font-black bg-gradient-to-r from-yellow-400 to-orange-500 bg-clip-text text-transparent">BRASIL x HAITI</h1>
+        <p class="text-gray-300 mt-2">🎯 Acertou o placar exato = 5 pontos | 💰 R$25,00 por aposta</p>
     </div>
 
-    <div class="bg-black/40 p-4 rounded-2xl mt-4">
-        <div class="flex justify-between items-center flex-wrap gap-2">
-            <h2 class="text-2xl font-bold">🏆 Ranking</h2>
-            <div class="flex gap-2">
-                <button id="adminBtn" class="bg-yellow-700 px-3 py-1 rounded text-xs">🔐 Admin</button>
-                <button id="refreshBtn" class="bg-blue-700 px-3 py-1 rounded text-xs">🔄 Atualizar</button>
+    <!-- STATUS DE CONEXÃO -->
+    <div id="statusMsg" class="text-center mb-4 text-sm"></div>
+
+    <!-- MODAL DE AUTENTICAÇÃO -->
+    <div id="authModal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center hidden">
+        <div class="card p-8 max-w-md w-full mx-4 text-center">
+            <i class="fas fa-lock text-yellow-400 text-5xl mb-4"></i>
+            <h2 class="text-2xl font-bold mb-2">Autenticação Necessária</h2>
+            <p class="text-gray-300 mb-4">Digite o código de acesso para participar do bolão</p>
+            <input type="text" id="codigoAcesso" maxlength="6" placeholder="Código de 6 dígitos" class="w-full bg-gray-800 border border-gray-600 rounded-xl px-4 py-3 text-white text-center text-2xl tracking-wider">
+            <div class="flex gap-3 mt-4">
+                <button id="btnAutenticar" class="flex-1 bg-yellow-600 py-3 rounded-xl font-bold">Entrar</button>
+                <button id="btnFecharModal" class="flex-1 bg-gray-700 py-3 rounded-xl">Cancelar</button>
+            </div>
+            <p class="text-xs text-gray-400 mt-4">Não tem código? Envie "QUERO BOLÃO" para (12) 98846-1978</p>
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+        <!-- COLUNA PÚBLICA - APOSTA -->
+        <div class="card p-6">
+            <h2 class="text-2xl font-bold flex items-center gap-2"><i class="fas fa-pen-alt text-yellow-400"></i> Fazer aposta</h2>
+            
+            <!-- Info do usuário autenticado -->
+            <div id="userInfo" class="bg-yellow-900/30 p-3 rounded-xl mt-3 hidden">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <i class="fas fa-user-check text-green-400"></i>
+                        <span id="userNameDisplay" class="font-bold"></span>
+                    </div>
+                    <button id="btnSair" class="text-xs bg-red-700 px-2 py-1 rounded">Sair</button>
+                </div>
+            </div>
+
+            <div id="apostaArea" class="mt-4 space-y-4 hidden">
+                <div class="flex gap-3 items-center justify-center">
+                    <div class="text-center">
+                        <span class="block text-sm">🇧🇷 BRASIL</span>
+                        <input type="number" id="golsBrasil" value="2" class="w-24 text-center bg-gray-800 border border-gray-600 rounded-xl py-2 text-2xl font-bold">
+                    </div>
+                    <span class="text-3xl font-black text-yellow-500">x</span>
+                    <div class="text-center">
+                        <span class="block text-sm">🇭🇹 HAITI</span>
+                        <input type="number" id="golsHaiti" value="0" class="w-24 text-center bg-gray-800 border border-gray-600 rounded-xl py-2 text-2xl font-bold">
+                    </div>
+                </div>
+                <button id="btnWhatsApp" class="btn-wa w-full py-4 rounded-xl text-black font-bold text-lg flex items-center justify-center gap-3">
+                    <i class="fab fa-whatsapp text-2xl"></i> Enviar aposta via WhatsApp
+                </button>
+                <div id="apostaStatus" class="text-xs text-center text-gray-400"></div>
+            </div>
+
+            <div id="bloqueadoArea" class="text-center py-8">
+                <i class="fas fa-lock text-4xl text-gray-500 mb-2"></i>
+                <p>Faça login com seu código para apostar</p>
+                <button id="btnMostrarModal" class="mt-3 bg-yellow-600 px-6 py-2 rounded-full">Entrar com código</button>
             </div>
         </div>
-        <div id="ranking" class="mt-2">Carregando...</div>
-        <div id="ultimaAtualizacao" class="text-xs text-gray-400 text-right mt-2"></div>
+
+        <!-- RANKING -->
+        <div class="card p-6">
+            <h2 class="text-2xl font-bold flex items-center gap-2"><i class="fas fa-trophy text-yellow-400"></i> Classificação</h2>
+            <div id="rankingPublico" class="mt-4 space-y-2 max-h-96 overflow-y-auto">
+                <div class="text-gray-400 text-center">Carregando...</div>
+            </div>
+            <div id="resultadoOficial" class="mt-3 p-2 bg-yellow-900/30 rounded-lg text-center text-sm hidden"></div>
+            <div class="text-xs text-gray-400 mt-3 text-center">✅ Apostas confirmadas valem pontos (5 pontos por placar exato)</div>
+        </div>
+    </div>
+
+    <!-- PAINEL ADMIN -->
+    <div class="card p-6 mt-8 admin-area">
+        <div class="flex justify-between items-center">
+            <h2 class="text-xl font-bold"><i class="fas fa-user-shield"></i> Administrador</h2>
+            <button id="btnAdminLogin" class="bg-yellow-700 px-4 py-1 rounded-full text-sm">🔐 Acesso Admin</button>
+        </div>
+        <div id="adminPanel" class="hidden mt-4 space-y-4">
+            <!-- Gerenciar códigos -->
+            <div class="bg-black/40 p-3 rounded-xl">
+                <p class="text-sm text-yellow-300 mb-2"><i class="fas fa-key"></i> Códigos de Acesso para Apostadores</p>
+                <div class="flex flex-wrap gap-2 mb-2">
+                    <input type="text" id="novoCodigo" placeholder="Código (6 dígitos)" maxlength="6" class="bg-gray-800 rounded-lg px-3 py-1 text-sm w-32">
+                    <input type="text" id="novoNomeUser" placeholder="Nome do apostador" class="bg-gray-800 rounded-lg px-3 py-1 text-sm flex-1">
+                    <button id="btnGerarCodigo" class="bg-blue-700 px-3 py-1 rounded-lg text-sm"><i class="fas fa-plus"></i> Gerar Código</button>
+                </div>
+                <div id="listaCodigos" class="text-sm space-y-1 max-h-40 overflow-y-auto"></div>
+            </div>
+
+            <!-- Gerenciar apostas -->
+            <div class="bg-black/40 p-3 rounded-xl">
+                <p class="text-sm text-yellow-300"><i class="fas fa-list"></i> Apostas Recebidas</p>
+                <div id="listaApostasAdmin" class="space-y-2 max-h-64 overflow-y-auto text-sm mt-2"></div>
+            </div>
+
+            <!-- Resultado oficial -->
+            <div class="bg-black/40 p-3 rounded-xl">
+                <p class="text-sm text-yellow-300"><i class="fas fa-flag-checkered"></i> Definir Resultado Oficial</p>
+                <div class="flex gap-3 items-center mt-2">
+                    <input type="number" id="resultHome" placeholder="Brasil" class="bg-gray-800 w-24 rounded-lg px-2 py-1 text-center">
+                    <span class="text-yellow-400">x</span>
+                    <input type="number" id="resultAway" placeholder="Haiti" class="bg-gray-800 w-24 rounded-lg px-2 py-1 text-center">
+                    <button id="btnSetResult" class="bg-orange-600 px-4 py-1 rounded-lg">Definir</button>
+                    <button id="btnClearResult" class="bg-gray-700 px-4 py-1 rounded-lg">Limpar</button>
+                </div>
+            </div>
+
+            <!-- Backup -->
+            <div class="flex gap-2">
+                <button id="btnExportar" class="bg-green-800 px-3 py-1 rounded-lg text-sm"><i class="fas fa-download"></i> Exportar Dados</button>
+                <button id="btnImportar" class="bg-blue-800 px-3 py-1 rounded-lg text-sm"><i class="fas fa-upload"></i> Importar Backup</button>
+                <button id="btnResetFull" class="bg-red-800 px-3 py-1 rounded-lg text-sm"><i class="fas fa-trash"></i> Reset Completo</button>
+            </div>
+        </div>
     </div>
 </div>
 
 <script>
-    // ==================== CONFIGURAÇÃO DO FIREBASE ====================
-    // 🔥 ATENÇÃO: Você precisa criar um projeto no Firebase e substituir estes dados!
-    const firebaseConfig = {
-        apiKey: "AIzaSyDEFAULT_CHANGE_THIS",      // ⚠️ MUDAR: Pegar do Firebase Console
-        authDomain: "seu-projeto.firebaseapp.com", // ⚠️ MUDAR
-        databaseURL: "https://seu-projeto-default-rtdb.firebaseio.com", // ⚠️ MUDAR
-        projectId: "seu-projeto",                 // ⚠️ MUDAR
-        storageBucket: "seu-projeto.appspot.com", // ⚠️ MUDAR
-        appId: "1:123456789:web:abcdef"           // ⚠️ MUDAR
-    };
-    
-    // Inicializar Firebase
-    let db;
-    let dados = { apostas: [], resultado: { home: null, away: null } };
-    const SENHA = "bila2026";
-    
-    try {
-        firebase.initializeApp(firebaseConfig);
-        db = firebase.database();
-        document.getElementById('syncStatus').innerHTML = '✅ Conectado ao servidor';
-        document.getElementById('syncStatus').className = 'bg-green-600 px-2 py-1 rounded';
-    } catch(e) {
-        console.error("Firebase não configurado:", e);
-        document.getElementById('syncStatus').innerHTML = '⚠️ Modo offline (configurar Firebase)';
-        document.getElementById('syncStatus').className = 'bg-red-600 px-2 py-1 rounded';
-    }
-    
-    // ==================== FUNÇÕES PRINCIPAIS ====================
-    
-    // Salvar dados no Firebase
-    async function salvar() {
-        if(!db) return;
+    // ==================== ESTRUTURA DE DADOS ====================
+    let accessCodes = []; // { code, userName, used }
+    let bets = []; // { id, code, nome, home, away, confirmed, timestamp }
+    let official = { home: null, away: null };
+    let currentUser = null; // { code, nome }
+    let nextId = 1;
+
+    const ADMIN_PASS = "bila2026";
+    let adminLogged = false;
+
+    // ==================== FUNÇÕES DE PERSISTÊNCIA ====================
+    function loadData() {
+        const saved = localStorage.getItem("bolaodabila_v2");
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                accessCodes = data.accessCodes || [];
+                bets = data.bets || [];
+                official = data.official || { home: null, away: null };
+                nextId = data.nextId || 1;
+            } catch(e) {}
+        }
         
-        try {
-            // Salvar apostas como objeto para evitar arrays vazios
-            const apostasObj = {};
-            dados.apostas.forEach((aposta, idx) => {
-                apostasObj[idx] = aposta;
-            });
-            
-            await db.ref('apostas').set(apostasObj);
-            await db.ref('resultado').set(dados.resultado);
-            await db.ref('ultimaAtualizacao').set(new Date().toISOString());
-            
-            document.getElementById('syncStatus').innerHTML = '✅ Sincronizado';
-            document.getElementById('syncStatus').className = 'bg-green-600 px-2 py-1 rounded';
-            setTimeout(() => {
-                if(document.getElementById('syncStatus').innerHTML === '✅ Sincronizado') {
-                    document.getElementById('syncStatus').innerHTML = '✅ Conectado';
-                }
-            }, 2000);
-        } catch(e) {
-            console.error("Erro ao salvar:", e);
-            document.getElementById('syncStatus').innerHTML = '❌ Erro ao sincronizar';
-            document.getElementById('syncStatus').className = 'bg-red-600 px-2 py-1 rounded';
+        // Dados iniciais se vazio
+        if (accessCodes.length === 0) {
+            accessCodes = [
+                { code: "123456", userName: "Carlão do PIX", used: true },
+                { code: "789012", userName: "Marta Boleira", used: true },
+                { code: "345678", userName: "João Apostador", used: false }
+            ];
+        }
+        
+        if (bets.length === 0) {
+            bets = [
+                { id: 1, code: "123456", nome: "Carlão do PIX", home: 2, away: 0, confirmed: true, timestamp: Date.now() },
+                { id: 2, code: "789012", nome: "Marta Boleira", home: 1, away: 0, confirmed: true, timestamp: Date.now() }
+            ];
+            nextId = 3;
         }
     }
-    
-    // Carregar dados do Firebase
-    function carregar() {
-        if(!db) return;
-        
-        // Escutar mudanças nas apostas em tempo real
-        db.ref('apostas').on('value', (snapshot) => {
-            const apostasObj = snapshot.val() || {};
-            dados.apostas = Object.values(apostasObj);
-            render();
-            atualizarTimestamp();
-        });
-        
-        // Escutar mudanças no resultado
-        db.ref('resultado').on('value', (snapshot) => {
-            dados.resultado = snapshot.val() || { home: null, away: null };
-            render();
-            atualizarTimestamp();
-        });
-        
-        // Escutar última atualização
-        db.ref('ultimaAtualizacao').on('value', (snapshot) => {
-            const data = snapshot.val();
-            if(data) {
-                const date = new Date(data);
-                document.getElementById('ultimaAtualizacao').innerHTML = `Última atualização: ${date.toLocaleTimeString()}`;
-            }
-        });
+
+    function saveData() {
+        localStorage.setItem("bolaodabila_v2", JSON.stringify({
+            accessCodes, bets, official, nextId
+        }));
     }
-    
-    function atualizarTimestamp() {
-        const now = new Date();
-        document.getElementById('ultimaAtualizacao').innerHTML = `Visto por último: ${now.toLocaleTimeString()}`;
-    }
-    
-    // Renderizar ranking
-    function render() {
-        // Calcular pontos baseado no resultado confirmado
-        const ranking = dados.apostas.map(a => {
-            let pts = 0;
-            if(dados.resultado.home !== null && a.confirmed && a.home === dados.resultado.home && a.away === dados.resultado.away) {
-                pts = 5;
+
+    // ==================== AUTENTICAÇÃO ====================
+    function autenticarUsuario(codigo) {
+        const found = accessCodes.find(c => c.code === codigo);
+        if (found) {
+            currentUser = { code: found.code, nome: found.userName };
+            if (!found.used) {
+                found.used = true;
+                saveData();
             }
-            return { ...a, pts };
-        }).sort((a,b) => b.pts - a.pts);
-        
-        let html = '<div class="overflow-x-auto"><table class="w-full text-sm">';
-        html += '<thead><tr class="bg-green-800"><th>#</th><th>Nome</th><th>Placar</th><th>Status</th><th>Pontos</th></tr></thead><tbody>';
-        
-        if(ranking.length === 0) {
-            html += '<tr><td colspan="5" class="text-center py-4">Nenhuma aposta ainda. Seja o primeiro!</td></tr>';
+            showToast(`✅ Bem-vindo, ${found.userName}!`);
+            atualizarInterfaceUsuario();
+            closeModal();
+            return true;
         } else {
-            ranking.forEach((a,i) => { 
-                html += `<tr class="border-b border-green-700/50">
-                    <td class="py-2">${i+1}${i===0 && a.pts > 0 ? '🏆' : ''}</td>
-                    <td class="font-medium">${escapeHtml(a.nome)}</td>
-                    <td>${a.home}x${a.away}</td>
-                    <td>${a.confirmed ? '<span class="text-green-400">✅ Pago</span>' : '<span class="text-yellow-400">⏳ Pendente</span>'}</td>
-                    <td class="text-yellow-300 font-bold">${a.pts}</td>
-                </tr>`;
-            });
+            showToast("❌ Código inválido!", "error");
+            return false;
+        }
+    }
+
+    function atualizarInterfaceUsuario() {
+        if (currentUser) {
+            document.getElementById("userInfo").classList.remove("hidden");
+            document.getElementById("apostaArea").classList.remove("hidden");
+            document.getElementById("bloqueadoArea").classList.add("hidden");
+            document.getElementById("userNameDisplay").innerText = currentUser.nome;
+            
+            // Verificar se usuário já tem aposta
+            const userBet = bets.find(b => b.code === currentUser.code);
+            if (userBet) {
+                document.getElementById("apostaStatus").innerHTML = `
+                    <i class="fas fa-info-circle"></i> Você já apostou: ${userBet.home}x${userBet.away} 
+                    ${userBet.confirmed ? '✅ Confirmada' : '⏳ Pendente'}
+                `;
+                document.getElementById("golsBrasil").disabled = true;
+                document.getElementById("golsHaiti").disabled = true;
+                document.getElementById("btnWhatsApp").disabled = true;
+                document.getElementById("btnWhatsApp").style.opacity = "0.5";
+            } else {
+                document.getElementById("apostaStatus").innerHTML = "";
+                document.getElementById("golsBrasil").disabled = false;
+                document.getElementById("golsHaiti").disabled = false;
+                document.getElementById("btnWhatsApp").disabled = false;
+                document.getElementById("btnWhatsApp").style.opacity = "1";
+            }
+        } else {
+            document.getElementById("userInfo").classList.add("hidden");
+            document.getElementById("apostaArea").classList.add("hidden");
+            document.getElementById("bloqueadoArea").classList.remove("hidden");
+        }
+    }
+
+    function logout() {
+        currentUser = null;
+        atualizarInterfaceUsuario();
+        showToast("👋 Você saiu do sistema");
+    }
+
+    // ==================== FUNÇÕES DE APOSTA ====================
+    async function enviarAposta() {
+        if (!currentUser) {
+            showModal();
+            return;
         }
         
-        html += '</tbody></table></div>';
+        const golsBrasil = parseInt(document.getElementById("golsBrasil").value);
+        const golsHaiti = parseInt(document.getElementById("golsHaiti").value);
         
-        if(dados.resultado.home !== null) {
-            html += `<div class="mt-4 p-2 bg-yellow-900/50 rounded text-center">
-                        🏆 <span class="font-bold text-yellow-300">Resultado oficial: ${dados.resultado.home} x ${dados.resultado.away}</span> 🏆
+        if (isNaN(golsBrasil) || isNaN(golsHaiti) || golsBrasil < 0 || golsHaiti < 0) {
+            showToast("Placar inválido!", "error");
+            return;
+        }
+        
+        // Verificar se já apostou
+        if (bets.some(b => b.code === currentUser.code)) {
+            showToast("Você já fez uma aposta!", "error");
+            return;
+        }
+        
+        const mensagem = `🏆 *BOLÃO DA BILA* 🏆%0A%0A📌 *Apostador:* ${currentUser.nome}%0A📋 *Código:* ${currentUser.code}%0A⚽ *Aposta:* Brasil ${golsBrasil} x ${golsHaiti} Haiti%0A💰 *Valor:* R$ 25,00%0A📱 *PIX:* 12988461978%0A%0A🔗 *Status:* Aguardando confirmação`;
+        const numeroAdmin = "5512988461978";
+        const url = `https://wa.me/${numeroAdmin}?text=${mensagem}`;
+        
+        window.open(url, "_blank");
+        showToast("📲 Mensagem enviada! Aguarde confirmação do admin");
+    }
+
+    // ==================== ADMIN - GERENCIAR CÓDIGOS ====================
+    function gerarCodigo() {
+        const novoCode = document.getElementById("novoCodigo").value;
+        const nomeUser = document.getElementById("novoNomeUser").value;
+        
+        if (!novoCode || novoCode.length !== 6) {
+            alert("Código deve ter 6 dígitos!");
+            return;
+        }
+        if (!nomeUser) {
+            alert("Digite o nome do apostador!");
+            return;
+        }
+        if (accessCodes.some(c => c.code === novoCode)) {
+            alert("Código já existe!");
+            return;
+        }
+        
+        accessCodes.push({ code: novoCode, userName: nomeUser, used: false });
+        saveData();
+        renderAdminCodigos();
+        document.getElementById("novoCodigo").value = "";
+        document.getElementById("novoNomeUser").value = "";
+        showToast(`Código ${novoCode} gerado para ${nomeUser}`);
+    }
+
+    function excluirCodigo(code) {
+        if (confirm(`Excluir código ${code}?`)) {
+            accessCodes = accessCodes.filter(c => c.code !== code);
+            saveData();
+            renderAdminCodigos();
+        }
+    }
+
+    function renderAdminCodigos() {
+        const container = document.getElementById("listaCodigos");
+        if (!container) return;
+        
+        if (accessCodes.length === 0) {
+            container.innerHTML = "<div class='text-gray-400'>Nenhum código gerado</div>";
+            return;
+        }
+        
+        let html = "<div class='grid gap-1'>";
+        accessCodes.forEach(c => {
+            html += `<div class="flex justify-between items-center bg-black/30 p-1 rounded px-2">
+                        <div>
+                            <code class="bg-gray-900 px-2 py-0.5 rounded">${c.code}</code>
+                            <span class="ml-2">${c.userName}</span>
+                            ${c.used ? '<span class="text-green-400 text-xs ml-2">✅ usado</span>' : '<span class="text-yellow-400 text-xs ml-2">⏳ disponível</span>'}
+                        </div>
+                        <button onclick="excluirCodigo('${c.code}')" class="text-red-400 text-sm"><i class="fas fa-trash"></i></button>
                      </div>`;
-        }
-        
-        // Estatísticas
-        const totalApostas = ranking.length;
-        const totalPagos = ranking.filter(a => a.confirmed).length;
-        const totalArrecadado = totalPagos * 25;
-        
-        html += `<div class="mt-3 text-sm text-gray-300 grid grid-cols-3 gap-2 text-center pt-2 border-t border-green-700">
-                    <div>📊 Total: ${totalApostas}</div>
-                    <div>✅ Pago: ${totalPagos}</div>
-                    <div>💰 R$ ${totalArrecadado}</div>
-                 </div>`;
-        
-        document.getElementById('ranking').innerHTML = html;
-    }
-    
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
-    
-    // Adicionar aposta (pública)
-    function adicionarApostaPublica(nome, placar) {
-        if(!nome || !placar) {
-            alert("Preencha nome e placar!");
-            return false;
-        }
-        
-        if(!placar.includes('x')) {
-            alert("Placar deve estar no formato: 2x0");
-            return false;
-        }
-        
-        const [h, a] = placar.split('x');
-        const home = parseInt(h);
-        const away = parseInt(a);
-        
-        if(isNaN(home) || isNaN(away)) {
-            alert("Use números! Exemplo: 2x0");
-            return false;
-        }
-        
-        // Verificar se nome já existe
-        if(dados.apostas.some(a => a.nome.toLowerCase() === nome.toLowerCase())) {
-            alert("Este nome já tem uma aposta registrada!");
-            return false;
-        }
-        
-        dados.apostas.push({ 
-            nome: nome, 
-            home, 
-            away, 
-            confirmed: false,
-            data: new Date().toISOString()
         });
+        html += "</div>";
+        container.innerHTML = html;
+    }
+
+    // ==================== ADMIN - GERENCIAR APOSTAS ====================
+    function adicionarApostaAdmin(nome, home, away) {
+        if (!nome.trim()) { alert("Nome obrigatório"); return false; }
+        if (isNaN(home) || isNaN(away)) { alert("Placar inválido"); return false; }
         
-        salvar();
-        alert(`✅ Aposta registrada: ${nome} - ${home}x${away}\n⏳ Aguardando confirmação do pagamento!`);
+        // Tentar encontrar código para este nome
+        let code = accessCodes.find(c => c.userName === nome)?.code || `MANUAL_${Date.now()}`;
+        
+        bets.push({
+            id: nextId++,
+            code: code,
+            nome: nome.trim(),
+            home: parseInt(home),
+            away: parseInt(away),
+            confirmed: false,
+            timestamp: Date.now()
+        });
+        saveData();
+        renderAdminApostas();
+        renderRanking();
         return true;
     }
-    
-    // ==================== ADMIN ====================
-    function menuAdmin() {
-        const pwd = prompt("Senha do Admin:");
-        if(pwd !== SENHA) { 
-            alert("Senha errada!"); 
-            return; 
-        }
-        
-        const op = prompt(
-            "🔐 MENU ADMIN 🔐\n\n" +
-            "1 - Adicionar aposta manual\n" +
-            "2 - Definir resultado oficial\n" +
-            "3 - Confirmar/desconfirmar pagamento\n" +
-            "4 - Editar aposta\n" +
-            "5 - Remover aposta\n" +
-            "6 - Exportar dados\n" +
-            "7 - Limpar todas as apostas\n\n" +
-            "Digite o número da opção:"
-        );
-        
-        if(op === "1") {
-            const nome = prompt("Nome do apostador:");
-            const placar = prompt("Placar (ex: 2x0):");
-            if(nome && placar && placar.includes('x')) {
-                const [h, a] = placar.split('x');
-                dados.apostas.push({ 
-                    nome, 
-                    home: parseInt(h), 
-                    away: parseInt(a), 
-                    confirmed: false,
-                    data: new Date().toISOString()
-                });
-                salvar();
-                alert("Aposta adicionada!");
-            }
-        } 
-        else if(op === "2") {
-            const placar = prompt("Resultado oficial (ex: 2x0) ou 'limpar' para remover:", "2x0");
-            if(placar === 'limpar') {
-                dados.resultado = { home: null, away: null };
-                alert("Resultado removido!");
-            } else if(placar && placar.includes('x')) {
-                const [h, a] = placar.split('x');
-                dados.resultado = { home: parseInt(h), away: parseInt(a) };
-                alert(`Resultado definido: ${h}x${a}`);
-            }
-            salvar();
-        } 
-        else if(op === "3") {
-            // Listar apostas com índice
-            let lista = "Apostas:\n";
-            dados.apostas.forEach((a, i) => {
-                lista += `${i} - ${a.nome}: ${a.home}x${a.away} [${a.confirmed ? 'PAGO' : 'PENDENTE'}]\n`;
-            });
-            const idx = prompt(lista + "\n\nDigite o número da aposta para alternar pagamento:");
-            if(dados.apostas[idx]) {
-                dados.apostas[idx].confirmed = !dados.apostas[idx].confirmed;
-                salvar();
-                alert(`Status alterado! ${dados.apostas[idx].nome} agora está ${dados.apostas[idx].confirmed ? 'PAGO ✅' : 'PENDENTE ⏳'}`);
-            }
-        }
-        else if(op === "4") {
-            let lista = "Apostas:\n";
-            dados.apostas.forEach((a, i) => {
-                lista += `${i} - ${a.nome}: ${a.home}x${a.away}\n`;
-            });
-            const idx = prompt(lista + "\nDigite o número da aposta para editar:");
-            if(dados.apostas[idx]) {
-                const novoPlacar = prompt(`Novo placar para ${dados.apostas[idx].nome} (atual: ${dados.apostas[idx].home}x${dados.apostas[idx].away}):`);
-                if(novoPlacar && novoPlacar.includes('x')) {
-                    const [h, a] = novoPlacar.split('x');
-                    dados.apostas[idx].home = parseInt(h);
-                    dados.apostas[idx].away = parseInt(a);
-                    salvar();
-                    alert("Aposta editada!");
-                }
-            }
-        }
-        else if(op === "5") {
-            let lista = "Apostas:\n";
-            dados.apostas.forEach((a, i) => {
-                lista += `${i} - ${a.nome}: ${a.home}x${a.away}\n`;
-            });
-            const idx = prompt(lista + "\nDigite o número da aposta para REMOVER:");
-            if(dados.apostas[idx] && confirm(`Remover ${dados.apostas[idx].nome}?`)) {
-                dados.apostas.splice(idx, 1);
-                salvar();
-                alert("Aposta removida!");
-            }
-        }
-        else if(op === "6") {
-            const dataStr = JSON.stringify(dados, null, 2);
-            const blob = new Blob([dataStr], {type: "application/json"});
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; 
-            a.download = `bolaodabila_backup_${new Date().toISOString().slice(0,19)}.json`; 
-            a.click(); 
-            URL.revokeObjectURL(url);
-            alert("Dados exportados!");
-        }
-        else if(op === "7") {
-            if(confirm("⚠️ ISSO APAGARÁ TODAS AS APOSTAS! Tem certeza?")) {
-                dados.apostas = [];
-                dados.resultado = { home: null, away: null };
-                salvar();
-                alert("Todas as apostas foram removidas!");
-            }
+
+    function toggleConfirmarAposta(id) {
+        const bet = bets.find(b => b.id === id);
+        if (bet) {
+            bet.confirmed = !bet.confirmed;
+            saveData();
+            renderAdminApostas();
+            renderRanking();
+            showToast(`${bet.nome}: ${bet.confirmed ? 'Confirmada ✅' : 'Pendente ⏳'}`);
         }
     }
-    
-    // ==================== EVENTOS ====================
-    
-    document.getElementById('adminBtn').onclick = menuAdmin;
-    
-    document.getElementById('fazerApostaBtn').onclick = () => {
-        const nome = document.getElementById('userNome').value.trim();
-        const placar = document.getElementById('userPlacar').value.trim();
-        if(adicionarApostaPublica(nome, placar)) {
-            document.getElementById('userNome').value = '';
-            document.getElementById('userPlacar').value = '';
+
+    function excluirAposta(id) {
+        if (confirm("Remover esta aposta?")) {
+            bets = bets.filter(b => b.id !== id);
+            saveData();
+            renderAdminApostas();
+            renderRanking();
         }
-    };
-    
-    document.getElementById('whatsBtn').onclick = () => {
-        const nome = document.getElementById('userNome').value || "SeuNome";
-        const placar = document.getElementById('userPlacar').value || "0x0";
-        window.open(`https://wa.me/5512988461978?text=Olá!%0ANome:%20${encodeURIComponent(nome)}%0APlacar:%20${encodeURIComponent(placar)}%0A%0APix feito!`, '_blank');
-    };
-    
-    document.getElementById('pixBtn').onclick = () => { 
-        navigator.clipboard.writeText('12988461978'); 
-        alert('✅ Chave PIX copiada: 12988461978'); 
-    };
-    
-    document.getElementById('refreshBtn').onclick = () => {
-        if(db) {
-            carregar();
-            alert("Recarregando dados do servidor...");
+    }
+
+    function renderAdminApostas() {
+        const container = document.getElementById("listaApostasAdmin");
+        if (!container) return;
+        
+        if (bets.length === 0) {
+            container.innerHTML = "<div class='text-gray-400'>Nenhuma aposta registrada</div>";
+            return;
+        }
+        
+        let html = "";
+        bets.forEach(bet => {
+            html += `<div class="bg-black/30 p-2 rounded-lg flex justify-between items-center">
+                        <div class="text-sm">
+                            <span class="font-bold">${bet.nome}</span> - ${bet.home} x ${bet.away}
+                            <span class="text-xs ml-2 ${bet.confirmed ? 'text-green-400' : 'text-yellow-400'}">
+                                ${bet.confirmed ? '✅ Confirmada' : '⏳ Pendente'}
+                            </span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="toggleConfirmarAposta(${bet.id})" class="text-xs px-2 py-0.5 rounded ${bet.confirmed ? 'bg-yellow-700' : 'bg-green-700'}">
+                                ${bet.confirmed ? 'Revogar' : 'Confirmar'}
+                            </button>
+                            <button onclick="excluirAposta(${bet.id})" class="text-red-400 text-sm"><i class="fas fa-trash"></i></button>
+                        </div>
+                     </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    // ==================== RANKING ====================
+    function computePoints() {
+        if (official.home === null || official.away === null) {
+            return bets.map(b => ({ ...b, points: 0 })).sort((a,b) => b.confirmed - a.confirmed);
+        }
+        return bets.map(b => ({
+            ...b,
+            points: (b.confirmed && b.home === official.home && b.away === official.away) ? 5 : 0
+        })).sort((a,b) => b.points - a.points);
+    }
+
+    function renderRanking() {
+        const container = document.getElementById("rankingPublico");
+        if (!container) return;
+        
+        const ranking = computePoints();
+        
+        if (ranking.length === 0) {
+            container.innerHTML = '<div class="text-gray-400 text-center">Nenhuma aposta registrada ainda.</div>';
+            return;
+        }
+        
+        let html = `<table class="w-full text-sm"><thead><tr class="border-b border-gray-600"><th>#</th><th>Nome</th><th>Placar</th><th>Status</th><th>Pontos</th></tr></thead><tbody>`;
+        
+        ranking.forEach((r, idx) => {
+            const isCurrentUser = currentUser && r.code === currentUser.code;
+            html += `<tr class="border-b border-gray-700/50 ${isCurrentUser ? 'bg-yellow-900/30' : ''}">
+                        <td class="py-2">${idx+1}${idx===0 && r.points > 0 ? '🏆' : ''}</td>
+                        <td class="font-medium">${r.nome} ${isCurrentUser ? '(você)' : ''}</td>
+                        <td>${r.home} x ${r.away}</td>
+                        <td>${r.confirmed ? '<span class="text-green-400">✅</span>' : '<span class="text-yellow-400">⏳</span>'}</td>
+                        <td class="font-bold text-yellow-300">${r.points}</td>
+                     </tr>`;
+        });
+        
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+        
+        // Mostrar resultado oficial
+        const resultDiv = document.getElementById("resultadoOficial");
+        if (official.home !== null && official.away !== null) {
+            resultDiv.innerHTML = `<i class="fas fa-flag-checkered"></i> RESULTADO OFICIAL: Brasil ${official.home} x ${official.away} Haiti`;
+            resultDiv.classList.remove("hidden");
         } else {
-            alert("Modo offline - Configure o Firebase primeiro!");
+            resultDiv.classList.add("hidden");
         }
-    };
-    
-    // Enter nas inputs
-    document.getElementById('userPlacar').onkeypress = (e) => {
-        if(e.key === 'Enter') document.getElementById('fazerApostaBtn').click();
-    };
-    
-    // Inicializar
-    if(db) {
-        carregar();
-    } else {
-        document.getElementById('ranking').innerHTML = `
-            <div class="bg-red-900/50 p-4 rounded text-center">
-                ⚠️ Firebase não configurado!<br><br>
-                <strong>📋 Como configurar:</strong><br>
-                1. Acesse <a href="https://console.firebase.google.com" target="_blank" class="text-blue-400">console.firebase.google.com</a><br>
-                2. Crie um projeto (ex: "bolaodabila")<br>
-                3. Adicione um app Web e copie as configurações<br>
-                4. Substitua o firebaseConfig no código<br>
-                5. Ative o Realtime Database nas regras:<br>
-                <code class="text-xs">{
-  "rules": {
-    ".read": true,
-    ".write": true
-  }
-}</code>
-            </div>
-        `;
     }
+
+    // ==================== ADMIN - RESULTADO ====================
+    function setOfficialResult(home, away) {
+        if (isNaN(home) || isNaN(away) || home < 0 || away < 0) {
+            alert("Resultado inválido!");
+            return;
+        }
+        official.home = home;
+        official.away = away;
+        saveData();
+        renderRanking();
+        showToast(`Resultado oficial: Brasil ${home} x ${away} Haiti`);
+    }
+
+    function clearOfficialResult() {
+        official.home = null;
+        official.away = null;
+        saveData();
+        renderRanking();
+        showToast("Resultado oficial removido");
+    }
+
+    // ==================== BACKUP ====================
+    function exportarDados() {
+        const dataStr = JSON.stringify({ accessCodes, bets, official, nextId }, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bolaodabila_backup_${new Date().toISOString().slice(0,19)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Dados exportados!");
+    }
+
+    function importarDados() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'application/json';
+        input.onchange = (e) => {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    accessCodes = data.accessCodes || [];
+                    bets = data.bets || [];
+                    official = data.official || { home: null, away: null };
+                    nextId = data.nextId || 1;
+                    saveData();
+                    renderAdminCodigos();
+                    renderAdminApostas();
+                    renderRanking();
+                    showToast("Backup importado com sucesso!");
+                } catch(err) {
+                    alert("Arquivo inválido!");
+                }
+            };
+            reader.readAsText(file);
+        };
+        input.click();
+    }
+
+    function resetFull() {
+        if (confirm("⚠️ ISSO APAGARÁ TODOS OS DADOS! Tem certeza?")) {
+            localStorage.removeItem("bolaodabila_v2");
+            location.reload();
+        }
+    }
+
+    // ==================== UI HELPERS ====================
+    function showToast(msg, type = "success") {
+        const toast = document.createElement("div");
+        toast.className = "toast";
+        toast.style.background = type === "error" ? "#dc2626" : "#25D366";
+        toast.style.color = "white";
+        toast.innerHTML = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showModal() {
+        document.getElementById("authModal").classList.remove("hidden");
+        document.getElementById("codigoAcesso").focus();
+    }
+
+    function closeModal() {
+        document.getElementById("authModal").classList.add("hidden");
+        document.getElementById("codigoAcesso").value = "";
+    }
+
+    // ==================== ADMIN LOGIN ====================
+    function adminLogin() {
+        const pwd = prompt("Digite a senha do administrador:");
+        if (pwd === ADMIN_PASS) {
+            adminLogged = true;
+            document.getElementById("adminPanel").classList.remove("hidden");
+            renderAdminCodigos();
+            renderAdminApostas();
+            showToast("Modo admin ativado");
+        } else if (pwd !== null) {
+            alert("Senha incorreta!");
+        }
+    }
+
+    // ==================== EXPORTA FUNÇÕES GLOBAIS ====================
+    window.toggleConfirmarAposta = toggleConfirmarAposta;
+    window.excluirAposta = excluirAposta;
+    window.excluirCodigo = excluirCodigo;
+
+    // ==================== INIT ====================
+    function init() {
+        loadData();
+        renderRanking();
+        
+        // Verificar se já tem usuário na sessão
+        atualizarInterfaceUsuario();
+        
+        // Eventos
+        document.getElementById("btnWhatsApp").onclick = enviarAposta;
+        document.getElementById("btnAdminLogin").onclick = adminLogin;
+        document.getElementById("btnMostrarModal").onclick = showModal;
+        document.getElementById("btnAutenticar").onclick = () => {
+            const codigo = document.getElementById("codigoAcesso").value;
+            autenticarUsuario(codigo);
+        };
+        document.getElementById("btnFecharModal").onclick = closeModal;
+        document.getElementById("btnSair").onclick = logout;
+        document.getElementById("codigoAcesso").onkeypress = (e) => {
+            if (e.key === "Enter") document.getElementById("btnAutenticar").click();
+        };
+        
+        // Admin events
+        document.getElementById("btnGerarCodigo").onclick = gerarCodigo;
+        document.getElementById("btnSetResult").onclick = () => {
+            const home = parseInt(document.getElementById("resultHome").value);
+            const away = parseInt(document.getElementById("resultAway").value);
+            setOfficialResult(home, away);
+        };
+        document.getElementById("btnClearResult").onclick = clearOfficialResult;
+        document.getElementById("btnExportar").onclick = exportarDados;
+        document.getElementById("btnImportar").onclick = importarDados;
+        document.getElementById("btnResetFull").onclick = resetFull;
+        
+        // Adicionar aposta manual admin
+        const btnAdd = document.getElementById("btnAddBetAdmin");
+        if (btnAdd) {
+            btnAdd.onclick = () => {
+                const nome = document.getElementById("adminNomeAposta").value;
+                const home = parseInt(document.getElementById("adminHome").value);
+                const away = parseInt(document.getElementById("adminAway").value);
+                if (adicionarApostaAdmin(nome, home, away)) {
+                    document.getElementById("adminNomeAposta").value = "";
+                    document.getElementById("adminHome").value = "";
+                    document.getElementById("adminAway").value = "";
+                }
+            };
+        }
+    }
+    
+    init();
 </script>
 </body>
 </html>
